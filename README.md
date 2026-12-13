@@ -386,6 +386,8 @@ This runs:
 
 ## Coverage
 
+[Measured coverage and k6 results](docs/measurements.md) · [Download the latest JaCoCo report from CI](https://github.com/Awvyyy/TuumBankMock/actions/workflows/ci.yml)
+
 The assignment requires integration tests and at least 80% test coverage.
 
 This project includes automated tests across:
@@ -477,6 +479,8 @@ A more detailed reasoning log is available in [`Thoughts.md`](./Thoughts.md).
 ---
 
 ## Throughput estimate
+
+[GitHub Actions benchmark](docs/measurements.md) recorded **1,149 deposits/s** and **1,132 withdrawals/s** with eight virtual users. The separate local results below use a different load profile.
 
 The assignment asks for an estimate of how many transactions the application can handle per second on the development machine.
 
