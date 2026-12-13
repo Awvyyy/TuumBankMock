@@ -1,5 +1,7 @@
 # TuumBankMock
 
+[![CI](https://github.com/Awvyyy/TuumBankMock/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Awvyyy/TuumBankMock/actions/workflows/ci.yml) · [MIT License](LICENSE)
+
 `TuumBankMock` is a small core banking application built as a test assignment.
 
 The application supports:
