@@ -1,0 +1,65 @@
+name: Local k6 benchmark
+on: workflow_dispatch
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: tuum_bank
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+      rabbit:
+        image: rabbitmq:4.1-alpine
+        env:
+          RABBITMQ_DEFAULT_USER: benchmark
+          RABBITMQ_DEFAULT_PASS: local_benchmark
+        ports: ['5672:5672']
+        options: --health-cmd "rabbitmq-diagnostics -q ping" --health-interval 5s --health-retries 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Start the API on the runner
+        env:
+          SPRING_RABBITMQ_USERNAME: benchmark
+          SPRING_RABBITMQ_PASSWORD: local_benchmark
+        run: |
+          sh gradlew --no-daemon bootJar
+          java -jar "$(find build/libs -name '*.jar' ! -name '*-plain.jar' -print -quit)" > app.log 2>&1 &
+          for i in {1..60}; do
+            if curl -s -o /dev/null http://localhost:8080/accounts/1; then exit 0; fi
+            sleep 1
+          done
+          tail -50 app.log
+          exit 1
+      - name: Measure deposits and withdrawals against localhost
+        run: |
+          echo "Runner CPUs: $(nproc)"
+          for direction in IN OUT; do
+            docker run --rm --network host -v "$PWD/k6-tps.js:/test.js:ro" grafana/k6:2.4.0 \
+              run --quiet -e DIRECTION="$direction" -e VUS=8 -e DURATION=30s /test.js | tee "$direction.txt"
+            test "${PIPESTATUS[0]}" -eq 0
+            grep -q '^Failed transactions: 0$' "$direction.txt"
+            grep -Eq '^Successful transactions: [1-9]' "$direction.txt"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+            cat "$direction.txt" >> "$GITHUB_STEP_SUMMARY"
+            echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: k6-results
+          path: |
+            IN.txt
+            OUT.txt

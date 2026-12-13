@@ -1,6 +1,6 @@
 import http from "k6/http";
 import { check, sleep } from "k6";
-import { Counter } from "k6/metrics";
+import { Counter, Trend } from "k6/metrics";
 
 const BASE_URL = __ENV.BASE_URL || "http://localhost:8080";
 const VUS = Number(__ENV.VUS || 20);
@@ -12,10 +12,12 @@ const AMOUNT = Number(__ENV.AMOUNT || 1.0);
 const INITIAL_BALANCE = Number(__ENV.INITIAL_BALANCE || 100000.0);
 const SLEEP_MS = Number(__ENV.SLEEP_MS || 0);
 
+const transactionMs = new Trend("transaction_ms", true);
 const successfulTransactions = new Counter("successful_transactions");
 const failedTransactions = new Counter("failed_transactions");
 
 export const options = {
+  summaryTrendStats: ["med", "p(95)", "p(99)"],
   scenarios: {
     tps_test: {
       executor: "constant-vus",
@@ -116,6 +118,7 @@ export default function (data) {
     "k6 load test"
   );
 
+  transactionMs.add(res.timings.duration);
   const ok = check(res, {
     "transaction status 200": (r) => r.status === 200,
   });
@@ -137,6 +140,7 @@ export function handleSummary(data) {
   const failedCount = data.metrics.failed_transactions?.values?.count || 0;
   const tps = durationSeconds > 0 ? successCount / durationSeconds : 0;
 
+  const latency = data.metrics.transaction_ms?.values || {};
   const lines = [
     "",
     "===== K6 TPS SUMMARY =====",
@@ -148,6 +152,7 @@ export function handleSummary(data) {
     `Currency: ${CURRENCY}`,
     `Successful transactions: ${successCount}`,
     `Failed transactions: ${failedCount}`,
+    ...["med", "p(95)", "p(99)"].map(stat => `${stat} ms: ${latency[stat]?.toFixed(2) ?? "n/a"}`),
     `Approx TPS: ${tps.toFixed(2)}`,
     "==========================",
     "",

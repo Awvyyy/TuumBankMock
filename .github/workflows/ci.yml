@@ -32,3 +32,20 @@ jobs:
             settings.gradle.kts
             gradle/wrapper/gradle-wrapper.properties
       - run: sh gradlew --no-daemon check
+      - name: Summarize coverage
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          from xml.etree import ElementTree as ET
+          report = ET.parse("build/reports/jacoco/test/jacocoTestReport.xml")
+          print("| Metric | Covered | Total | Coverage |\n|---|---:|---:|---:|")
+          for item in report.findall("./counter"):
+              covered = int(item.get("covered"))
+              total = covered + int(item.get("missed"))
+              if total:
+                  print(f"| {item.get('type')} | {covered} | {total} | {covered/total:.2%} |")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: jacoco
+          path: build/reports/jacoco/test
+          if-no-files-found: error
