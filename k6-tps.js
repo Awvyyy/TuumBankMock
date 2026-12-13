@@ -92,7 +92,7 @@ export function setup() {
     if (DIRECTION === "OUT") {
       const depositRes = createTransaction(
         accountId,
-        uniqueKey("setup-deposit"),
+        `setup-deposit-${accountId}-${Date.now()}`,
         INITIAL_BALANCE,
         "IN",
         "k6 setup deposit"
